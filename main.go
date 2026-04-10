@@ -11,7 +11,13 @@ import (
 func main() {
 	config.ConnectDB()
 
-	config.DB.AutoMigrate(&models.Product{})
+	config.DB.AutoMigrate(
+		&models.User{},
+		&models.Category{},
+		&models.Product{},
+		&models.Order{},
+		&models.Review{},
+	)
 
 	router := gin.Default()
 	routes.SetupRoutes(router)

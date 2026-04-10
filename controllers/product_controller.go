@@ -1,11 +1,9 @@
 package controllers
 
 import (
-	"net/http"
-	"strconv"
-
 	"gin-gorm-api/config"
 	"gin-gorm-api/models"
+	"net/http"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -23,13 +21,19 @@ func CreateProduct(c *gin.Context) {
 		return
 	}
 
+	var category models.Category
+	if err := config.DB.First(&category, product.CategoryID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Category not found"})
+		return
+	}
+
 	config.DB.Create(&product)
 	c.JSON(http.StatusCreated, product)
 }
 
 func GetProducts(c *gin.Context) {
 	var products []models.Product
-	config.DB.Find(&products)
+	config.DB.Preload("Category").Find(&products)
 	c.JSON(http.StatusOK, products)
 }
 
@@ -37,7 +41,7 @@ func GetProductByID(c *gin.Context) {
 	id := c.Param("id")
 	var product models.Product
 
-	if err := config.DB.First(&product, id).Error; err != nil {
+	if err := config.DB.Preload("Category").Preload("Orders").Preload("Reviews").First(&product, id).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Product not found"})
 		return
 	}
@@ -123,17 +127,4 @@ func GetInStockProducts(c *gin.Context) {
 
 func DeleteAllProducts(c *gin.Context) {
 	config.DB.Session(&gorm.Session{AllowGlobalUpdate: true}).Delete(&models.Product{})
-}
-
-func GetProductsByMinPrice(c *gin.Context) {
-	minPriceStr := c.Query("min")
-	minPrice, err := strconv.ParseFloat(minPriceStr, 64)
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid min price"})
-		return
-	}
-
-	var products []models.Product
-	config.DB.Where("price >= ?", minPrice).Find(&products)
-	c.JSON(http.StatusOK, products)
 }
